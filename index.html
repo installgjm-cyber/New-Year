@@ -8,7 +8,7 @@
     body {
       margin: 0;
       min-height: 100vh;
-      background: #14161f;
+      background: radial-gradient(circle at 50% 25%, #1d2438 0%, #0b0e17 75%);
       color: #f1f3f4;
       font-family: system-ui, sans-serif;
       display: grid;
@@ -21,13 +21,13 @@
       max-width: 460px;
       width: 100%;
       text-align: center;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(16, 20, 32, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 20px;
       padding: 32px 24px;
       position: relative;
       z-index: 2;
-      backdrop-filter: blur(6px);
+      backdrop-filter: blur(8px);
     }
     .badge {
       display: inline-block;
@@ -35,7 +35,7 @@
       padding: 4px 12px;
       border-radius: 999px;
       background: #ffd740;
-      color: #202124;
+      color: #141720;
       font-weight: 700;
       margin: 0 0 12px;
     }
@@ -50,7 +50,6 @@
       pointer-events: none;
       z-index: 9998;
     }
-
     .controls {
       position: fixed;
       bottom: 24px;
@@ -62,35 +61,31 @@
     }
     .ctrl-btn {
       height: 54px;
-      padding: 0 18px;
+      padding: 0 20px;
       border-radius: 999px;
       border: none;
       background: #e8eaed;
-      color: #202124;
+      color: #141720;
       font-size: 15px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
     }
-    .ctrl-btn.icon {
-      width: 54px;
-      padding: 0;
-      font-size: 22px;
-    }
+    .ctrl-btn.icon { width: 54px; padding: 0; font-size: 22px; }
   </style>
 </head>
 <body>
   <main id="greetingCard">
     <p class="badge">Happy New Year 2027</p>
     <h1 id="recipientTitle">Selamat Tahun Baru!</h1>
-    <p id="customMessage">Kembang api otomatis menyala — klik tombol untuk ledakan 2027 lagi.</p>
+    <p id="customMessage">Kembang api otomatis menyala — klik tombol untuk pesta 2027.</p>
   </main>
 
   <canvas id="fireworksCanvas"></canvas>
 
   <div class="controls">
     <button id="fireworkBtn" class="ctrl-btn" type="button">🎆 2027</button>
-    <button id="autoBtn" class="ctrl-btn icon" type="button" title="Toggle Auto">⏯️</button>
+    <button id="autoBtn" class="ctrl-btn icon" type="button" title="Toggle Auto">⏸️</button>
     <button id="soundBtn" class="ctrl-btn icon" type="button" title="Toggle Sound">🔊</button>
   </div>
 
@@ -107,61 +102,25 @@
     const autoBtn = document.getElementById('autoBtn');
     const soundBtn = document.getElementById('soundBtn');
 
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
     const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     window.addEventListener('resize', resize);
     resize();
 
-    const COLORS = ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff', '#e040fb', '#ffffff'];
+    const W = () => canvas.width / dpr;
+    const H = () => canvas.height / dpr;
+
+    const COLORS = ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff', '#e040fb', '#ff9100', '#ffffff'];
+    const rockets = [];
     const particles = [];
     let autoEnabled = true;
     let soundEnabled = true;
     let audioCtx = null;
-
-    function playPopSound(volume = 0.25) {
-      if (!soundEnabled) return;
-      try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        audioCtx = audioCtx || new AudioContextClass();
-        if (audioCtx.state === 'suspended') return; // Menunggu interaksi pertama user
-
-        const t = audioCtx.currentTime;
-        const duration = 0.22;
-        const len = Math.floor(audioCtx.sampleRate * duration);
-        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
-        }
-
-        const noise = audioCtx.createBufferSource();
-        noise.buffer = buf;
-
-        const filter = audioCtx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(1000 + Math.random() * 1000, t);
-
-        const gain = audioCtx.createGain();
-        gain.gain.setValueAtTime(volume, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
-
-        noise.connect(filter).connect(gain).connect(audioCtx.destination);
-        noise.start(t);
-
-        const osc = audioCtx.createOscillator();
-        const oscGain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(135, t);
-        osc.frequency.exponentialRampToValueAtTime(40, t + 0.14);
-        oscGain.gain.setValueAtTime(volume * 0.7, t);
-        oscGain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        osc.connect(oscGain).connect(audioCtx.destination);
-        osc.start(t);
-        osc.stop(t + 0.16);
-      } catch {}
-    }
 
     function unlockAudio() {
       try {
@@ -171,110 +130,227 @@
       } catch {}
     }
 
-    function launchRadial(x, y, count = 48) {
-      const color = COLORS[Math.floor(Math.random() * COLORS.length)];
-      playPopSound(0.22);
-      for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
-        const speed = Math.random() * 5.5 + 2;
-        particles.push({
-          mode: 'radial',
-          x, y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 1.5,
-          alpha: 1,
-          decay: Math.random() * 0.014 + 0.012,
-          gravity: 0.07,
-          size: Math.random() * 2.8 + 1.5,
-          color
-        });
+    function playPopSound(volume = 0.25, pitchScale = 1) {
+      if (!soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const dur = 0.28;
+      const len = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
       }
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime((900 + Math.random() * 1200) * pitchScale, t);
+
+      const nGain = audioCtx.createGain();
+      nGain.gain.setValueAtTime(volume, t);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      noise.connect(filter).connect(nGain).connect(audioCtx.destination);
+      noise.start(t);
+
+      const osc = audioCtx.createOscillator();
+      const oGain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(140 * pitchScale, t);
+      osc.frequency.exponentialRampToValueAtTime(34, t + 0.18);
+      oGain.gain.setValueAtTime(volume * 0.85, t);
+      oGain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+      osc.connect(oGain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.2);
     }
 
-    function getTextPoints(text, fontSize) {
+    function get2027Points(baseFontSize) {
       const off = document.createElement('canvas');
       const octx = off.getContext('2d');
-      off.width = Math.min(window.innerWidth * 0.9, 640);
-      off.height = Math.ceil(fontSize * 1.35);
+      off.width = Math.ceil(baseFontSize * 3.1);
+      off.height = Math.ceil(baseFontSize * 1.35);
 
-      octx.clearRect(0, 0, off.width, off.height);
       octx.fillStyle = '#fff';
-      octx.font = `900 ${fontSize}px system-ui, sans-serif`;
+      octx.font = `900 ${baseFontSize}px system-ui, sans-serif`;
       octx.textAlign = 'center';
       octx.textBaseline = 'middle';
-      octx.fillText(text, off.width / 2, off.height / 2);
+      octx.fillText('2027', off.width / 2, off.height / 2);
 
       const img = octx.getImageData(0, 0, off.width, off.height).data;
-      const points = [];
-      const step = 6; // Semakin kecil semakin rapat (lebih berat)
-
+      const pts = [];
+      const step = 5;
       for (let y = 0; y < off.height; y += step) {
         for (let x = 0; x < off.width; x += step) {
-          const alpha = img[(y * off.width + x) * 4 + 3];
-          if (alpha > 140) {
-            points.push({
-              x: x - off.width / 2,
-              y: y - off.height / 2
-            });
+          if (img[(y * off.width + x) * 4 + 3] > 130) {
+            pts.push({ x: x - off.width / 2, y: y - off.height / 2 });
           }
         }
       }
-      return points;
+      return pts;
     }
 
-    function launchTextFirework(text = '2027') {
-      const centerX = canvas.width / 2;
-      const centerY = Math.min(canvas.height * 0.28, 220);
-      const fontSize = Math.max(64, Math.min(130, Math.floor(canvas.width / 5.5)));
-      const points = getTextPoints(text, fontSize);
+    function explodeRadial(x, y, scale = 1, density = 75) {
+      const palette = [
+        COLORS[Math.floor(Math.random() * COLORS.length)],
+        COLORS[Math.floor(Math.random() * COLORS.length)],
+        '#ffffff'
+      ];
+      playPopSound(0.24 * Math.min(1.2, scale), 1.15 - scale * 0.2);
 
-      playPopSound(0.35);
-
-      for (const pt of points) {
-        const startX = centerX + (Math.random() - 0.5) * 40;
-        const startY = centerY + 90;
+      for (let i = 0; i < density; i++) {
+        const angle = (Math.PI * 2 * i) / density + (Math.random() - 0.5) * 0.25;
+        const speed = (Math.random() * 6.5 + 1.8) * scale;
+        const isSpark = i % 5 === 0;
         particles.push({
-          mode: 'text',
-          x: startX,
-          y: startY,
-          targetX: centerX + pt.x,
-          targetY: centerY + pt.y,
+          mode: 'radial',
+          x, y,
+          px: x, py: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.2 * scale,
+          gravity: 0.085 * scale,
+          drag: isSpark ? 0.96 : 0.982,
           alpha: 1,
-          age: 0,
-          holdFrames: 42,
-          decay: 0.022,
-          size: Math.random() * 1.8 + 1.6,
-          color: COLORS[Math.floor(Math.random() * COLORS.length)]
+          decay: isSpark ? 0.028 : Math.random() * 0.012 + 0.01,
+          size: isSpark ? 1.5 : Math.random() * 2.6 + 1.4,
+          color: palette[i % palette.length]
         });
+      }
+    }
+
+    function explode2027At(cx, cy, scale = 0.85, tiltRad = 0) {
+      const fontSize = Math.max(54, Math.min(125, Math.floor(W() / 6.5)));
+      const pts = get2027Points(fontSize);
+      const colorA = COLORS[Math.floor(Math.random() * COLORS.length)];
+      const colorB = COLORS[Math.floor(Math.random() * COLORS.length)];
+      const cos = Math.cos(tiltRad);
+      const sin = Math.sin(tiltRad);
+
+      playPopSound(0.32, 1.1 - scale * 0.15);
+
+      for (const pt of pts) {
+        const sx = pt.x * scale;
+        const sy = pt.y * scale;
+        const rx = sx * cos - sy * sin;
+        const ry = sx * sin + sy * cos;
+
+        particles.push({
+          mode: '2027',
+          x: cx + (Math.random() - 0.5) * 30,
+          y: cy + 85 * scale,
+          px: cx, py: cy + 85 * scale,
+          tx: cx + rx,
+          ty: cy + ry,
+          age: 0,
+          hold: 42 + Math.floor(Math.random() * 18),
+          alpha: 1,
+          size: Math.max(1.5, 2.3 * scale),
+          color: Math.random() < 0.7 ? colorA : colorB
+        });
+      }
+    }
+
+    function launchRocket(opts = {}) {
+      const startX = opts.startX ?? Math.random() * W() * 0.8 + W() * 0.1;
+      const targetX = opts.targetX ?? Math.random() * W() * 0.76 + W() * 0.12;
+      const targetY = opts.targetY ?? Math.random() * H() * 0.42 + H() * 0.1;
+      const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+      rockets.push({
+        x: startX,
+        y: H() + 12,
+        tx: targetX,
+        ty: targetY,
+        color,
+        type: opts.type || 'radial',
+        scale: opts.scale || 1,
+        tilt: opts.tilt || 0
+      });
+    }
+
+    function trigger2027Salvo() {
+      const presets = [
+        { x: W() * 0.25, y: H() * 0.22, scale: 0.62, tilt: -0.14 },
+        { x: W() * 0.52, y: H() * 0.31, scale: 1.02, tilt: 0.03 },
+        { x: W() * 0.76, y: H() * 0.24, scale: 0.68, tilt: 0.15 }
+      ];
+      presets.forEach((p, idx) => {
+        setTimeout(() => {
+          launchRocket({
+            startX: p.x + (Math.random() - 0.5) * 90,
+            targetX: p.x,
+            targetY: p.y,
+            type: '2027',
+            scale: p.scale,
+            tilt: p.tilt
+          });
+        }, idx * 260);
+      });
+
+      for (let i = 0; i < 6; i++) {
+        setTimeout(() => {
+          launchRocket({
+            targetX: Math.random() * W() * 0.9 + W() * 0.05,
+            targetY: Math.random() * H() * 0.48 + H() * 0.08,
+            type: 'radial',
+            scale: 0.7 + Math.random() * 0.65
+          });
+        }, 120 + i * 160);
       }
     }
 
     function loop() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // Efek jejak cahaya (trail) halus di atas kanvas transparan
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.fillRect(0, 0, W(), H());
+      ctx.restore();
+
+      ctx.globalCompositeOperation = 'lighter';
+
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        const prevX = r.x;
+        const prevY = r.y;
+        r.x += (r.tx - r.x) * 0.085;
+        r.y += (r.ty - r.y) * 0.085;
+
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.lineTo(r.x, r.y);
+        ctx.stroke();
+
+        if (Math.hypot(r.tx - r.x, r.ty - r.y) < 14) {
+          if (r.type === '2027') explode2027At(r.tx, r.ty, r.scale, r.tilt);
+          else explodeRadial(r.tx, r.ty, r.scale, 80);
+          rockets.splice(i, 1);
+        }
+      }
 
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
+        p.px = p.x;
+        p.py = p.y;
 
         if (p.mode === 'radial') {
-          p.vx *= 0.98;
-          p.vy += p.gravity;
+          p.vx *= p.drag;
+          p.vy = p.vy * p.drag + p.gravity;
           p.x += p.vx;
           p.y += p.vy;
           p.alpha -= p.decay;
         } else {
           p.age += 1;
-          if (p.age < 24) {
-            // Terbang membentuk angka 2027
-            p.x += (p.targetX - p.x) * 0.16;
-            p.y += (p.targetY - p.y) * 0.16;
-          } else if (p.age < 24 + p.holdFrames) {
-            // Sedikit berkedip di posisi angka
-            p.x += (Math.random() - 0.5) * 0.6;
-            p.y += (Math.random() - 0.5) * 0.6;
+          if (p.age < 22) {
+            p.x += (p.tx - p.x) * 0.18;
+            p.y += (p.ty - p.y) * 0.18;
+          } else if (p.age < 22 + p.hold) {
+            p.x += (Math.random() - 0.5) * 0.7;
+            p.y += (Math.random() - 0.5) * 0.7;
           } else {
-            // Memudar setelah tampil
-            p.y += 0.5;
-            p.alpha -= p.decay;
+            p.y += 0.65;
+            p.alpha -= 0.025;
           }
         }
 
@@ -285,38 +361,49 @@
 
         ctx.save();
         ctx.globalAlpha = Math.max(0, p.alpha);
-        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = p.size;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(p.px, p.py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
         ctx.restore();
       }
 
+      ctx.globalCompositeOperation = 'source-over';
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
 
-    // Otomatis: ledakan 2027 pertama + kembang api berkala
-    setTimeout(() => launchTextFirework('2027'), 500);
+    setTimeout(trigger2027Salvo, 350);
 
     let tick = 0;
     setInterval(() => {
       if (!autoEnabled) return;
       tick += 1;
-      if (tick % 5 === 0) {
-        launchTextFirework('2027');
-      } else {
-        const x = Math.random() * canvas.width * 0.76 + canvas.width * 0.12;
-        const y = Math.random() * canvas.height * 0.42 + canvas.height * 0.12;
-        launchRadial(x, y);
+      const batch = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < batch; i++) {
+        launchRocket({
+          targetX: Math.random() * W() * 0.88 + W() * 0.06,
+          targetY: Math.random() * H() * 0.46 + H() * 0.08,
+          type: 'radial',
+          scale: 0.65 + Math.random() * 0.75
+        });
       }
-    }, 1500);
+      if (tick % 4 === 0) {
+        launchRocket({
+          targetX: Math.random() * W() * 0.7 + W() * 0.15,
+          targetY: Math.random() * H() * 0.34 + H() * 0.14,
+          type: '2027',
+          scale: 0.58 + Math.random() * 0.52,
+          tilt: (Math.random() - 0.5) * 0.32
+        });
+      }
+    }, 950);
 
     fireworkBtn.addEventListener('click', () => {
       unlockAudio();
-      launchTextFirework('2027');
-      setTimeout(() => launchRadial(canvas.width * 0.25, canvas.height * 0.25), 250);
-      setTimeout(() => launchRadial(canvas.width * 0.75, canvas.height * 0.25), 450);
+      trigger2027Salvo();
     });
 
     autoBtn.addEventListener('click', () => {
