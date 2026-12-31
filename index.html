@@ -59,6 +59,7 @@
       z-index: 10000;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
       display: none;
+      white-space: nowrap;
     }
 
     #fireworksCanvas {
@@ -75,12 +76,13 @@
       left: 50%;
       transform: translateX(-50%);
       display: flex;
-      gap: 12px;
+      justify-content: center;
+      align-items: center;
       z-index: 9999;
     }
     .ctrl-btn {
       height: 54px;
-      padding: 0 20px;
+      padding: 0 24px;
       border-radius: 999px;
       border: none;
       background: #e8eaed;
@@ -89,12 +91,20 @@
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+      white-space: nowrap;
+      transition: transform 0.1s ease;
     }
-    .ctrl-btn.icon { width: 54px; padding: 0; font-size: 22px; }
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+    /* Tombol auto & sound disembunyikan */
+    #autoBtn, #soundBtn {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
-  <button id="audioNotice" type="button">Ketuk untuk aktifkan suara &amp; musik 🔊</button>
+  <button id="audioNotice" type="button">Ketuk layar untuk aktifkan suara &amp; musik 🔊</button>
 
   <main id="greetingCard">
     <p class="badge">Happy New Year 2027</p>
@@ -111,8 +121,8 @@
 
   <div class="controls">
     <button id="fireworkBtn" class="ctrl-btn" type="button">Tap Tap 🎆 2027</button>
-    <button id="autoBtn" class="ctrl-btn icon" type="button" title="Toggle Auto"></button>
-    <button id="soundBtn" class="ctrl-btn icon" type="button" title="Toggle Sound &amp; Music"></button>
+    <button id="autoBtn" class="ctrl-btn icon" type="button" title="Toggle Auto">⏸️</button>
+    <button id="soundBtn" class="ctrl-btn icon" type="button" title="Toggle Sound &amp; Music">🔊</button>
   </div>
 
   <script>
@@ -229,7 +239,7 @@
         if (ctxAudio.state === 'running') {
           audioNotice.style.display = 'none';
           startBackgroundMusic();
-          playBgmStep();
+          if (bgmStep === 0) playBgmStep();
         } else {
           audioNotice.style.display = 'block';
         }
@@ -287,7 +297,7 @@
 
       const img = octx.getImageData(0, 0, off.width, off.height).data;
       const pts = [];
-      const step = 5;
+      const step = 3; // Titik angka 2027 diperapat agar lebih padat
       for (let y = 0; y < off.height; y += step) {
         for (let x = 0; x < off.width; x += step) {
           if (img[(y * off.width + x) * 4 + 3] > 130) {
@@ -298,7 +308,7 @@
       return pts;
     }
 
-    function explodeRadial(x, y, scale = 1, density = 75) {
+    function explodeRadial(x, y, scale = 1, density = 160) {
       const palette = [
         COLORS[Math.floor(Math.random() * COLORS.length)],
         COLORS[Math.floor(Math.random() * COLORS.length)],
@@ -308,7 +318,7 @@
 
       for (let i = 0; i < density; i++) {
         const angle = (Math.PI * 2 * i) / density + (Math.random() - 0.5) * 0.25;
-        const speed = (Math.random() * 6.5 + 1.8) * scale;
+        const speed = (Math.random() * 6.8 + 1.8) * scale;
         const isSpark = i % 5 === 0;
         particles.push({
           mode: 'radial',
@@ -319,8 +329,8 @@
           gravity: 0.085 * scale,
           drag: isSpark ? 0.96 : 0.982,
           alpha: 1,
-          decay: isSpark ? 0.028 : Math.random() * 0.012 + 0.01,
-          size: isSpark ? 1.5 : Math.random() * 2.6 + 1.4,
+          decay: isSpark ? 0.026 : Math.random() * 0.011 + 0.009,
+          size: isSpark ? 1.6 : Math.random() * 2.6 + 1.4,
           color: palette[i % palette.length]
         });
       }
@@ -391,25 +401,27 @@
             scale: p.scale,
             tilt: p.tilt
           });
-        }, idx * 260);
+        }, idx * 220);
       });
 
-      for (let i = 0; i < 6; i++) {
+      // Diperbanyak menjadi 12 roket pendamping saat tombol ditekan
+      for (let i = 0; i < 12; i++) {
         setTimeout(() => {
           launchRocket({
             targetX: Math.random() * W() * 0.9 + W() * 0.05,
             targetY: Math.random() * H() * 0.48 + H() * 0.08,
             type: 'radial',
-            scale: 0.7 + Math.random() * 0.65
+            scale: 0.75 + Math.random() * 0.65
           });
-        }, 120 + i * 160);
+        }, 100 + i * 110);
       }
     }
 
     function loop() {
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      // Ekor cahaya kembang api dibuat lebih tahan lama (0.14)
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
       ctx.fillRect(0, 0, W(), H());
       ctx.restore();
 
@@ -430,8 +442,9 @@
         ctx.stroke();
 
         if (Math.hypot(r.tx - r.x, r.ty - r.y) < 14) {
+          // Density ledakan biasa ditingkatkan ke 160 partikel
           if (r.type === '2027') explode2027At(r.tx, r.ty, r.scale, r.tilt);
-          else explodeRadial(r.tx, r.ty, r.scale, 80);
+          else explodeRadial(r.tx, r.ty, r.scale, 160);
           rockets.splice(i, 1);
         }
       }
@@ -482,69 +495,48 @@
     }
     requestAnimationFrame(loop);
 
-    // Coba nyalakan audio & musik langsung saat halaman dibuka
-    window.addEventListener('DOMContentLoaded', () => {
-      tryStartAudio();
-    });
+    // Mencoba autoplay audio, musik, dan kembang api langsung saat URL dibuka
+    window.addEventListener('DOMContentLoaded', tryStartAudio);
+    window.addEventListener('load', tryStartAudio);
     setTimeout(() => {
       tryStartAudio();
       trigger2027Salvo();
-    }, 350);
+    }, 300);
 
-    // Fallback otomatis saat interaksi pertama bila browser memblokir autoplay
-    const unlockOnce = () => {
-      tryStartAudio();
-    };
-    document.addEventListener('pointerdown', unlockOnce, { once: true });
-    document.addEventListener('keydown', unlockOnce, { once: true });
+    // Membuka kunci audio otomatis pada sentuhan/klik/scroll pertama di layar jika browser memblokir autoplay
+    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
+      document.addEventListener(evt, tryStartAudio, { once: true });
+    });
     audioNotice.addEventListener('click', tryStartAudio);
 
+    // Peluncuran otomatis dibuat jauh lebih padat & cepat (setiap 600ms, 4-6 roket sekaligus)
     let tick = 0;
     setInterval(() => {
       if (!autoEnabled) return;
       tick += 1;
-      const batch = 2 + Math.floor(Math.random() * 2);
+      const batch = 4 + Math.floor(Math.random() * 3);
       for (let i = 0; i < batch; i++) {
         launchRocket({
           targetX: Math.random() * W() * 0.88 + W() * 0.06,
           targetY: Math.random() * H() * 0.46 + H() * 0.08,
           type: 'radial',
-          scale: 0.65 + Math.random() * 0.75
+          scale: 0.7 + Math.random() * 0.75
         });
       }
-      if (tick % 4 === 0) {
+      if (tick % 2 === 0) {
         launchRocket({
           targetX: Math.random() * W() * 0.7 + W() * 0.15,
           targetY: Math.random() * H() * 0.34 + H() * 0.14,
           type: '2027',
-          scale: 0.58 + Math.random() * 0.52,
+          scale: 0.6 + Math.random() * 0.52,
           tilt: (Math.random() - 0.5) * 0.32
         });
       }
-    }, 950);
+    }, 600);
 
     fireworkBtn.addEventListener('click', () => {
       tryStartAudio();
       trigger2027Salvo();
-    });
-
-    autoBtn.addEventListener('click', () => {
-      tryStartAudio();
-      autoEnabled = !autoEnabled;
-      autoBtn.textContent = autoEnabled ? '⏸️' : '▶️';
-    });
-
-    soundBtn.addEventListener('click', () => {
-      soundEnabled = !soundEnabled;
-      soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
-      if (musicMasterGain && audioCtx) {
-        musicMasterGain.gain.setValueAtTime(soundEnabled ? 0.14 : 0.0001, audioCtx.currentTime);
-      }
-      if (soundEnabled) {
-        tryStartAudio();
-      } else {
-        audioNotice.style.display = 'none';
-      }
     });
   </script>
 </body>
