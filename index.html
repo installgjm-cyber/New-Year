@@ -18,7 +18,7 @@
       overflow: hidden;
     }
     #greetingCard {
-      max-width: 460px;
+      max-width: 480px;
       width: 100%;
       text-align: center;
       background: rgba(16, 20, 32, 0.58);
@@ -39,8 +39,27 @@
       font-weight: 700;
       margin: 0 0 12px;
     }
-    h1 { margin: 0 0 10px; font-size: 28px; }
-    p { margin: 0; color: #dadce0; line-height: 1.5; }
+    h1 { margin: 0 0 14px; font-size: 28px; }
+    .msg-line { margin: 0 0 10px; color: #dadce0; line-height: 1.55; font-size: 15px; }
+    .sign { margin: 14px 0 0; font-size: 18px; color: #ffd740; }
+
+    #audioNotice {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ffd740;
+      color: #141720;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      z-index: 10000;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      display: none;
+    }
 
     #fireworksCanvas {
       position: fixed;
@@ -75,13 +94,17 @@
   </style>
 </head>
 <body>
+  <button id="audioNotice" type="button">Ketuk untuk aktifkan suara &amp; musik 🔊</button>
+
   <main id="greetingCard">
     <p class="badge">Happy New Year 2027</p>
     <h1 id="recipientTitle">Selamat Tahun Baru!</h1>
-    <p id="customMessage">"Selamat Tahun Baru 2027. Semoga tahun ini menghadirkan kesehatan yang terjaga, hati yang lapang, dan kejutan-kejutan baik di setiap langkah kita."</p>
-<p id="customMessage">"Semoga yang sedang lelah diberi pulih, yang sedang mencari jalan diberi petunjuk, dan yang sedang merintis diberi keberanian untuk bertahan."</p>
-<p id="customMessage">"Semoga rumah-rumah kita dipenuhi kehangatan, dan relasi di sekitar kita dijauhkan dari prasangka serta saling menguatkan."</p>
-    <h2 id="recipientTitle">M-Maz</h2>
+    <div id="customMessages">
+      <p class="msg-line">"Selamat Tahun Baru 2027. Semoga tahun ini menghadirkan kesehatan yang terjaga, hati yang lapang, dan kejutan-kejutan baik di setiap langkah kita."</p>
+      <p class="msg-line">"Semoga yang sedang lelah diberi pulih, yang sedang mencari jalan diberi petunjuk, dan yang sedang merintis diberi keberanian untuk bertahan."</p>
+      <p class="msg-line">"Semoga rumah-rumah kita dipenuhi kehangatan, dan relasi di sekitar kita dijauhkan dari prasangka serta saling menguatkan."</p>
+    </div>
+    <h2 id="senderName" class="sign">M-Maz</h2>
   </main>
 
   <canvas id="fireworksCanvas"></canvas>
@@ -89,7 +112,7 @@
   <div class="controls">
     <button id="fireworkBtn" class="ctrl-btn" type="button">🎆 2027</button>
     <button id="autoBtn" class="ctrl-btn icon" type="button" title="Toggle Auto">⏸️</button>
-    <button id="soundBtn" class="ctrl-btn icon" type="button" title="Toggle Sound">🔊</button>
+    <button id="soundBtn" class="ctrl-btn icon" type="button" title="Toggle Sound &amp; Music">🔊</button>
   </div>
 
   <script>
@@ -97,10 +120,13 @@
     const to = params.get('to');
     const msg = params.get('msg');
     if (to) document.getElementById('recipientTitle').textContent = `Selamat Tahun Baru, ${to}!`;
-    if (msg) document.getElementById('customMessage').textContent = msg;
+    if (msg) {
+      document.getElementById('customMessages').innerHTML = `<p class="msg-line">${msg}</p>`;
+    }
 
     const canvas = document.getElementById('fireworksCanvas');
     const ctx = canvas.getContext('2d');
+    const audioNotice = document.getElementById('audioNotice');
     const fireworkBtn = document.getElementById('fireworkBtn');
     const autoBtn = document.getElementById('autoBtn');
     const soundBtn = document.getElementById('soundBtn');
@@ -124,13 +150,92 @@
     let autoEnabled = true;
     let soundEnabled = true;
     let audioCtx = null;
+    let musicMasterGain = null;
+    let bgmTimer = null;
+    let bgmStep = 0;
 
-    function unlockAudio() {
+    // Progresi akor lembut untuk musik latar perayaan
+    const CHORDS = [
+      [261.63, 329.63, 392.00, 493.88], // Cmaj7
+      [220.00, 261.63, 329.63, 392.00], // Am7
+      [174.61, 220.00, 261.63, 349.23], // Fmaj7
+      [196.00, 246.94, 293.66, 392.00], // G6
+    ];
+
+    function ensureAudioCtx() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+        musicMasterGain = audioCtx.createGain();
+        musicMasterGain.gain.value = 0.14;
+        musicMasterGain.connect(audioCtx.destination);
+      }
+      return audioCtx;
+    }
+
+    function playBgmStep() {
+      if (!soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const chord = CHORDS[Math.floor(bgmStep / 4) % CHORDS.length];
+
+      // Pad akor setiap awal bar
+      if (bgmStep % 4 === 0) {
+        chord.forEach((freq) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.09, now + 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.35);
+
+          osc.connect(gain).connect(musicMasterGain);
+          osc.start(now);
+          osc.stop(now + 2.4);
+        });
+      }
+
+      // Petikan arpeggio halus
+      const noteFreq = chord[bgmStep % chord.length] * (bgmStep % 2 === 0 ? 1 : 2);
+      const bell = audioCtx.createOscillator();
+      const bellGain = audioCtx.createGain();
+      bell.type = 'triangle';
+      bell.frequency.setValueAtTime(noteFreq, now);
+
+      bellGain.gain.setValueAtTime(0.0001, now);
+      bellGain.gain.linearRampToValueAtTime(0.06, now + 0.03);
+      bellGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+
+      bell.connect(bellGain).connect(musicMasterGain);
+      bell.start(now);
+      bell.stop(now + 0.58);
+
+      bgmStep += 1;
+    }
+
+    function startBackgroundMusic() {
+      if (bgmTimer) return;
+      bgmTimer = setInterval(playBgmStep, 560);
+    }
+
+    async function tryStartAudio() {
+      if (!soundEnabled) return;
       try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        audioCtx = audioCtx || new AudioContextClass();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-      } catch {}
+        const ctxAudio = ensureAudioCtx();
+        if (ctxAudio.state === 'suspended') {
+          await ctxAudio.resume();
+        }
+        if (ctxAudio.state === 'running') {
+          audioNotice.style.display = 'none';
+          startBackgroundMusic();
+          playBgmStep();
+        } else {
+          audioNotice.style.display = 'block';
+        }
+      } catch {
+        audioNotice.style.display = 'block';
+      }
     }
 
     function playPopSound(volume = 0.25, pitchScale = 1) {
@@ -302,7 +407,6 @@
     }
 
     function loop() {
-      // Efek jejak cahaya (trail) halus di atas kanvas transparan
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
@@ -378,7 +482,22 @@
     }
     requestAnimationFrame(loop);
 
-    setTimeout(trigger2027Salvo, 350);
+    // Coba nyalakan audio & musik langsung saat halaman dibuka
+    window.addEventListener('DOMContentLoaded', () => {
+      tryStartAudio();
+    });
+    setTimeout(() => {
+      tryStartAudio();
+      trigger2027Salvo();
+    }, 350);
+
+    // Fallback otomatis saat interaksi pertama bila browser memblokir autoplay
+    const unlockOnce = () => {
+      tryStartAudio();
+    };
+    document.addEventListener('pointerdown', unlockOnce, { once: true });
+    document.addEventListener('keydown', unlockOnce, { once: true });
+    audioNotice.addEventListener('click', tryStartAudio);
 
     let tick = 0;
     setInterval(() => {
@@ -405,20 +524,27 @@
     }, 950);
 
     fireworkBtn.addEventListener('click', () => {
-      unlockAudio();
+      tryStartAudio();
       trigger2027Salvo();
     });
 
     autoBtn.addEventListener('click', () => {
-      unlockAudio();
+      tryStartAudio();
       autoEnabled = !autoEnabled;
       autoBtn.textContent = autoEnabled ? '⏸️' : '▶️';
     });
 
     soundBtn.addEventListener('click', () => {
-      unlockAudio();
       soundEnabled = !soundEnabled;
       soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+      if (musicMasterGain && audioCtx) {
+        musicMasterGain.gain.setValueAtTime(soundEnabled ? 0.14 : 0.0001, audioCtx.currentTime);
+      }
+      if (soundEnabled) {
+        tryStartAudio();
+      } else {
+        audioNotice.style.display = 'none';
+      }
     });
   </script>
 </body>
