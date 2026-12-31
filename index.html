@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Selamat Tahun Baru 2027</title>
+  <meta property="og:title" content="Selamat Tahun Baru 2027!" />
+  <meta property="og:description" content="Buka link ini lalu klik tombol kembang apinya." />
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #202124;
+      color: #f1f3f4;
+      font-family: system-ui, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    #greetingCard {
+      max-width: 460px;
+      width: 100%;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 32px 24px;
+      position: relative;
+      z-index: 1;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #ffd740;
+      color: #202124;
+      font-weight: 700;
+      margin: 0 0 12px;
+    }
+    h1 { margin: 0 0 10px; font-size: 28px; }
+    p { margin: 0; color: #dadce0; line-height: 1.5; }
+    #fireworksCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9998;
+    }
+    #fireworkBtn {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: none;
+      background: #e8eaed;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+  <main id="greetingCard">
+    <p class="badge">Happy New Year 2027</p>
+    <h1 id="recipientTitle">Selamat Tahun Baru!</h1>
+    <p id="customMessage">Klik tombol kembang api di bawah untuk menyalakan perayaan.</p>
+  </main>
+
+  <canvas id="fireworksCanvas"></canvas>
+  <button id="fireworkBtn" type="button" title="Nyalakan Kembang Api">🎆</button>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const to = params.get('to');
+    const msg = params.get('msg');
+    if (to) document.getElementById('recipientTitle').textContent = `Selamat Tahun Baru, ${to}!`;
+    if (msg) document.getElementById('customMessage').textContent = msg;
+
+    const canvas = document.getElementById('fireworksCanvas');
+    const ctx = canvas.getContext('2d');
+    const btn = document.getElementById('fireworkBtn');
+    const resize = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
+    addEventListener('resize', resize);
+    resize();
+
+    const particles = [];
+    const colors = ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff', '#e040fb', '#ffffff'];
+    let audioCtx;
+
+    function playPop(delaySec = 0) {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = audioCtx || new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const t = audioCtx.currentTime + delaySec;
+        const len = Math.floor(audioCtx.sampleRate * 0.2);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.3, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        src.connect(gain).connect(audioCtx.destination);
+        src.start(t);
+      } catch {}
+    }
+
+    function burst(x, y) {
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      for (let i = 0; i < 45; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = Math.random() * 6 + 2;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * s,
+          vy: Math.sin(a) * s - 2,
+          alpha: 1,
+          decay: Math.random() * 0.015 + 0.015,
+          gravity: 0.08,
+          size: Math.random() * 3 + 1.5,
+          color
+        });
+      }
+    }
+
+    (function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vx *= 0.98;
+        p.vy += p.gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      requestAnimationFrame(loop);
+    })();
+
+    btn.addEventListener('click', () => {
+      for (let i = 0; i < 3; i++) {
+        const d = i * 180;
+        playPop(d / 1000);
+        setTimeout(() => {
+          burst(
+            Math.random() * canvas.width * 0.7 + canvas.width * 0.15,
+            Math.random() * canvas.height * 0.45 + canvas.height * 0.15
+          );
+        }, d);
+      }
+    });
+  </script>
+</body>
+</html>
